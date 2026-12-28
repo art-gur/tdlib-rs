@@ -9,9 +9,15 @@ workflows. Historical versions in `CHANGELOG.md` and old TL schemas are snapshot
 `tdlib-rs/native-libraries.json` declares required static libraries for both Rust
 build paths and release validation.
 
-Branch pushes and pull requests run `CI`:
+Pushes to `main` and pull requests run `CI`. For another branch, open a pull request
+or start `CI` by hand (Actions → **CI** → **Run workflow**). A newer commit on the
+same branch or pull request cancels the run in progress.
 
-1. Rust format, parser/generator tests, docs-feature build and Clippy on desktop runners.
+Linux, macOS and Windows each run this chain on their own, so a platform that waits
+for a runner doesn't hold back the others. Android only has the build step. The run
+succeeds only when every platform does.
+
+1. Rust format, parser/generator tests, docs-feature build and Clippy.
 2. Build the checked-out native TDLib sources and upload platform artifacts.
 3. Test `local-tdlib`, static linking, and `pkg-config` using this run's artifacts.
 
@@ -47,7 +53,7 @@ an upload failure, inspect or remove that draft before rerunning publication.
 If only the final download checks failed, rerun failed jobs against the existing
 release.
 
-To publish a successful branch CI run without rebuilding, open Actions →
+To publish a successful `main` CI run without rebuilding, open Actions →
 **Release from CI artifacts** → **Run workflow** on `main`. Supply its `run_id`
 and the release `tag` matching that source commit's Cargo version. For example,
 run `42219251994` contains the checked artifacts for commit `20f1eacb0` and

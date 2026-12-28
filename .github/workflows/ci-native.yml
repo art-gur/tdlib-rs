@@ -3,6 +3,10 @@ name: Native TDLib checks
 on:
   workflow_call:
     inputs:
+      platform:
+        description: Runner group to check; empty means every platform
+        type: string
+        default: ''
       download:
         description: Test published downloads after the release job succeeds
         type: boolean
@@ -16,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       desktop: ${{ steps.metadata.outputs.desktop }}
+      linux: ${{ steps.metadata.outputs.linux }}
+      macos: ${{ steps.metadata.outputs.macos }}
+      windows: ${{ steps.metadata.outputs.windows }}
     steps:
       - uses: actions/checkout@v6
       - id: metadata
@@ -25,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.config.outputs.desktop) }}
+        os: ${{ fromJSON(needs.config.outputs[inputs.platform || 'desktop']) }}
         feature: ${{ fromJSON(inputs.download && '["download-tdlib", "download-tdlib,static"]' || '["local-tdlib", "pkg-config", "local-tdlib,static"]') }}
     runs-on: ${{ matrix.os }}
     defaults:

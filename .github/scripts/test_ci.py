@@ -34,11 +34,44 @@ class ReleaseOrderTests(unittest.TestCase):
         workflow = self.workflow("ci")
         # PyYAML's YAML 1.1 loader treats the Actions `on` key as True.
         self.assertEqual(set(workflow[True]), {"push", "pull_request", "workflow_dispatch"})
-        for job in workflow["jobs"].values():
-            self.assertFalse(job.get("with", {}).get("download", False))
+        for jobs in (workflow["jobs"], self.workflow("ci-platform")["jobs"]):
+            for job in jobs.values():
+                self.assertFalse(job.get("with", {}).get("download", False))
         native = self.workflow("ci-native")
         self.assertEqual(set(native[True]), {"workflow_call"})
         self.assertFalse(native[True]["workflow_call"]["inputs"]["download"]["default"])
+
+    def test_ci_runs_every_platform_in_an_independent_chain(self):
+        ci = self.workflow("ci")["jobs"]
+        config = json.loads((ci_metadata.ROOT / ".github/native-build.json").read_text())
+        self.assertEqual(set(ci["platform"]["strategy"]["matrix"]["platform"]), set(config["runners"]))
+        self.assertFalse(ci["platform"]["strategy"]["fail-fast"])
+        self.assertEqual(ci["android"]["with"]["platform"], "android")
+        for job in ci.values():
+            self.assertNotIn("needs", job)
+
+        chain = self.workflow("ci-platform")["jobs"]
+        self.assertEqual(chain["build-tdlib"]["needs"], "checks")
+        self.assertEqual(chain["native"]["needs"], "build-tdlib")
+        self.assertIn("needs.build-tdlib.result == 'success'", chain["native"]["if"])
+        for job in chain.values():
+            self.assertEqual(job["with"]["platform"], "${{ inputs.platform }}")
+
+    def test_platform_input_selects_one_platform_and_defaults_to_all(self):
+        for name in ("ci-checks", "build-tdlib", "ci-native"):
+            inputs = self.workflow(name)[True]["workflow_call"]["inputs"]
+            self.assertEqual(inputs["platform"]["default"], "")
+        builds = self.workflow("build-tdlib")["jobs"]
+        for platform in ("linux", "macos", "windows", "android"):
+            self.assertEqual(builds[f"build-{platform}"]["if"],
+                             f"inputs.platform == '' || inputs.platform == '{platform}'")
+        for name, job in (("ci-checks", "rust"), ("ci-native", "ci")):
+            jobs = self.workflow(name)["jobs"]
+            self.assertIn("outputs[inputs.platform || 'desktop']", jobs[job]["strategy"]["matrix"]["os"])
+            self.assertLessEqual({"desktop", "linux", "macos", "windows"}, set(jobs["config"]["outputs"]))
+        # A release needs the complete platform set.
+        for name in ("checks", "build-tdlib", "native", "download"):
+            self.assertNotIn("platform", self.workflow("cd")["jobs"][name].get("with", {}))
 
     def test_no_detached_workflow_run_or_latest_release_download(self):
         for path in (ci_metadata.ROOT / ".github/workflows").glob("*.yml"):

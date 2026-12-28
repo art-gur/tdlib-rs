@@ -2,19 +2,31 @@ name: CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer commit on the same branch or pull request replaces the running CI.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
-    uses: ./.github/workflows/ci-checks.yml
-  build-tdlib:
-    needs: checks
+  # Every platform has its own chain, so waiting for a runner of one platform
+  # doesn't hold back the others. The run is green only if all of them pass.
+  platform:
+    name: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, macos, windows]
+    uses: ./.github/workflows/ci-platform.yml
+    with:
+      platform: ${{ matrix.platform }}
+  android:
     uses: ./.github/workflows/build-tdlib.yml
-  native:
-    needs: build-tdlib
-    uses: ./.github/workflows/ci-native.yml
+    with:
+      platform: android
