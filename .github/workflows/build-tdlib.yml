@@ -253,6 +253,21 @@ jobs:
                   vcpkg install gperf:$VCPKG_TRIPLET_DYNAMIC gperf:$VCPKG_TRIPLET_STATIC
                   vcpkg install openssl:$VCPKG_TRIPLET_DYNAMIC zlib:$VCPKG_TRIPLET_DYNAMIC
                   vcpkg install openssl:$VCPKG_TRIPLET_STATIC zlib:$VCPKG_TRIPLET_STATIC
+                  # zlib renames its Windows static library between versions: zlib.lib,
+                  # zs.lib (1.3.2), libzs.lib (1.4). Find it before the long build.
+                  ZLIB_STATIC=""
+                  for name in zlib zs libzs; do
+                    candidate="${VCPKG_ROOT}/installed/$VCPKG_TRIPLET_STATIC/lib/$name.lib"
+                    if [[ -s "$candidate" ]]; then
+                      ZLIB_STATIC="$candidate"
+                      break
+                    fi
+                  done
+                  if [[ -z "$ZLIB_STATIC" ]]; then
+                    echo "::error::vcpkg installed no known zlib static library"
+                    ls -l "${VCPKG_ROOT}/installed/$VCPKG_TRIPLET_STATIC/lib"
+                    exit 1
+                  fi
 
                   # Build
                   mkdir build-dynamic
@@ -290,10 +305,9 @@ jobs:
                   # Copy dependencies to lib
                   # lib/ also contains pkgconfig/; copy library files only.
                   cp "${VCPKG_ROOT}/installed/$VCPKG_TRIPLET_STATIC/lib/"*.lib tdlib/lib/
-                  # zlib 1.3.2 names its Windows static library zs.lib. Keep the
-                  # zlib.lib artifact contract used by Rust and release validation.
-                  if [[ ! -f tdlib/lib/zlib.lib && -f tdlib/lib/zs.lib ]]; then
-                    cp tdlib/lib/zs.lib tdlib/lib/zlib.lib
+                  # Keep the zlib.lib artifact contract used by Rust and release validation.
+                  if [[ ! -f tdlib/lib/zlib.lib ]]; then
+                    cp "$ZLIB_STATIC" tdlib/lib/zlib.lib
                   fi
                   test -s tdlib/lib/zlib.lib
                   cp "${VCPKG_ROOT}/installed/$VCPKG_TRIPLET_DYNAMIC/bin/"*.dll tdlib/bin/

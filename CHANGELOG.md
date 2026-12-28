@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ### Fixed
 
+- Windows archives build with zlib 1.4 from vcpkg, which names its static library
+  `libzs.lib`. The archive still contains it as `zlib.lib`.
 - Branch and PR CI build and test artifacts from the current commit without
   requiring a published release. CD runs Rust checks and native artifact checks,
   publishes a complete draft, then tests `download-tdlib` through explicit job
