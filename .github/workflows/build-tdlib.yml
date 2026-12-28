@@ -3,6 +3,11 @@ name: Build TDLib
 on:
     workflow_dispatch:
     workflow_call:
+        inputs:
+            platform:
+                description: Platform to build; empty means every platform
+                type: string
+                default: ''
 
 # TDLib sources are vendored in td/ (git subtree of tdlib/td), so every job
 # builds the tree of the checked-out commit. Cache keys carry the td/ tree hash:
@@ -24,6 +29,7 @@ jobs:
               run: python .github/scripts/ci_metadata.py
     build-linux:
         needs: config
+        if: inputs.platform == '' || inputs.platform == 'linux'
         strategy:
             fail-fast: false
             matrix:
@@ -116,6 +122,7 @@ jobs:
 
     build-macos:
         needs: config
+        if: inputs.platform == '' || inputs.platform == 'macos'
         strategy:
             fail-fast: false
             matrix:
@@ -189,6 +196,7 @@ jobs:
 
     build-windows:
         needs: config
+        if: inputs.platform == '' || inputs.platform == 'windows'
         strategy:
             fail-fast: false
             matrix:
@@ -310,6 +318,7 @@ jobs:
 
     build-android:
         needs: config
+        if: inputs.platform == '' || inputs.platform == 'android'
         strategy:
             fail-fast: false
             matrix:

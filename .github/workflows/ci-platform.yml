@@ -1,0 +1,30 @@
+name: Platform CI
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: Desktop platform to check, one of the runner groups in native-build.json
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci-checks.yml
+    with:
+      platform: ${{ inputs.platform }}
+  build-tdlib:
+    needs: checks
+    uses: ./.github/workflows/build-tdlib.yml
+    with:
+      platform: ${{ inputs.platform }}
+  native:
+    needs: build-tdlib
+    # The build jobs of the other platforms are skipped, which must not skip this job.
+    if: ${{ !cancelled() && needs.build-tdlib.result == 'success' }}
+    uses: ./.github/workflows/ci-native.yml
+    with:
+      platform: ${{ inputs.platform }}

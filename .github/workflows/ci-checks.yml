@@ -2,6 +2,11 @@ name: Rust checks
 
 on:
   workflow_call:
+    inputs:
+      platform:
+        description: Runner group to check; empty means every platform
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -11,6 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       desktop: ${{ steps.metadata.outputs.desktop }}
+      linux: ${{ steps.metadata.outputs.linux }}
+      macos: ${{ steps.metadata.outputs.macos }}
+      windows: ${{ steps.metadata.outputs.windows }}
     steps:
       - uses: actions/checkout@v6
       - id: metadata
@@ -20,19 +28,24 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "$RELEASE_TAG"
           test "$GITHUB_REPOSITORY" = "$RELEASE_REPOSITORY"
+      # The checks below don't depend on the platform, so one platform runs them.
       - name: Validate GitHub Actions workflows
+        if: inputs.platform == '' || inputs.platform == 'linux'
         run: |
           curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" -o "$RUNNER_TEMP/actionlint.tar.gz"
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
-      - run: python -m pip install -r .github/requirements.txt
-      - run: python -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Test CI scripts
+        if: inputs.platform == '' || inputs.platform == 'linux'
+        run: |
+          python -m pip install -r .github/requirements.txt
+          python -m unittest discover -s .github/scripts -p 'test_*.py'
   rust:
     needs: config
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.config.outputs.desktop) }}
+        os: ${{ fromJSON(needs.config.outputs[inputs.platform || 'desktop']) }}
     runs-on: ${{ matrix.os }}
     env:
       CARGO_TERM_COLOR: always
