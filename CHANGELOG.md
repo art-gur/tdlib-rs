@@ -15,6 +15,16 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
   The generated Rust API follows the new schema: `getUpgradedGiftWithdrawalUrl`,
   `withdrawUpgradedGift` and `inputStoryAreaTypeFoundVenue` are gone, and some existing
   types and functions changed their fields or arguments.
+- Updated `system-deps` from 7 to 10 and `PyYAML` in CI to 6.0.5.
+
+### Security
+
+- Linux and Android archives are built with OpenSSL 3.5.10 (LTS, supported until 2030-04)
+  instead of 3.6.1. The 3.6 branch is out of support, and 3.6.1 misses the security fixes
+  released since.
+- Raised the minimum `serde_json` to 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650,
+  RUSTSEC-2026-0659) and `zip` to 9.0.5 (RUSTSEC-2026-0548), so a build can't select an
+  affected version.
 
 ### Fixed
 
